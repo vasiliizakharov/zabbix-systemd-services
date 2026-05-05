@@ -1,0 +1,74 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226343
+      name: Templates/Operating systems
+  templates:
+    - uuid: a7f1e2c1d3b44f1ea001d3a0c0a6b001
+      template: 'systemd services by Zabbix agent'
+      name: 'systemd services by Zabbix agent'
+      description: |
+        Discovery + per-unit health for systemd services.
+        Author: Vasilii Zakharov <vasiliiazakharov@gmail.com>
+      groups:
+        - name: Templates/Operating systems
+      macros:
+        - macro: '{$SYSTEMD.SERVICES.MASK}'
+          value: '*.service'
+          description: 'Discovery glob; e.g. nginx*.service to filter'
+        - macro: '{$SYSTEMD.RESTART.LIMIT}'
+          value: '5'
+        - macro: '{$SYSTEMD.MEMORY.HIGH.BYTES}'
+          value: '1073741824'
+          description: 'Per-unit memory threshold (default 1 GiB)'
+      items:
+        - uuid: b6f1e2c1d3b44f1ea001d3a0c0a6b101
+          name: 'systemd: failed units'
+          key: systemd.units.failed.count
+          delay: 60s
+          value_type: UNSIGNED
+      discovery_rules:
+        - uuid: e6f1e2c1d3b44f1ea001d3a0c0a6e001
+          name: 'systemd service discovery'
+          key: 'systemd.service.discovery[{$SYSTEMD.SERVICES.MASK}]'
+          delay: 1h
+          item_prototypes:
+            - uuid: f6f1e2c1d3b44f1ea001d3a0c0a6f001
+              name: '{#UNIT}: ActiveState'
+              key: 'systemd.service.active[{#UNIT}]'
+              delay: 60s
+              value_type: UNSIGNED
+            - uuid: f6f1e2c1d3b44f1ea001d3a0c0a6f002
+              name: '{#UNIT}: SubState'
+              key: 'systemd.service.substate[{#UNIT}]'
+              delay: 60s
+              value_type: CHAR
+            - uuid: f6f1e2c1d3b44f1ea001d3a0c0a6f003
+              name: '{#UNIT}: restart count'
+              key: 'systemd.service.restarts[{#UNIT}]'
+              delay: 5m
+              value_type: UNSIGNED
+            - uuid: f6f1e2c1d3b44f1ea001d3a0c0a6f004
+              name: '{#UNIT}: memory'
+              key: 'systemd.service.memory[{#UNIT}]'
+              delay: 60s
+              value_type: UNSIGNED
+              units: B
+          trigger_prototypes:
+            - uuid: '06f1e2c1d3b44f1ea001d3a0c0a60f01'
+              expression: 'last(/systemd services by Zabbix agent/systemd.service.active[{#UNIT}])=0'
+              name: '{#UNIT}: not active'
+              priority: AVERAGE
+            - uuid: '06f1e2c1d3b44f1ea001d3a0c0a60f02'
+              expression: 'last(/systemd services by Zabbix agent/systemd.service.substate[{#UNIT}])="failed"'
+              name: '{#UNIT}: failed state'
+              priority: HIGH
+            - uuid: '06f1e2c1d3b44f1ea001d3a0c0a60f03'
+              expression: 'change(/systemd services by Zabbix agent/systemd.service.restarts[{#UNIT}])>{$SYSTEMD.RESTART.LIMIT}'
+              name: '{#UNIT}: restart spike'
+              priority: WARNING
+      triggers:
+        - uuid: c6f1e2c1d3b44f1ea001d3a0c0a6c001
+          expression: 'last(/systemd services by Zabbix agent/systemd.units.failed.count)>0'
+          name: 'systemd: there are failed units'
+          priority: WARNING
